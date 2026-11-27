@@ -781,120 +781,191 @@ header p {
   word-break: break-all;
 }
 
-/* スマホ対応（PCレイアウトは維持しつつスマホでの見やすさ・操作性を強化） */
+/* スマホ対応：見開き絵本型を維持しつつ、セリフボタン・編集バー・スタンプ操作を無効化 */
 @media (max-width: 700px) {
   body {
     padding: 14px 10px 36px;
   }
+
   header h1 {
-    font-size: 1.25rem;
+    font-size: 1.22rem;
   }
+
   header p {
-    font-size: 0.76rem;
+    font-size: 0.75rem;
   }
+
   .toolbar {
     gap: 8px;
     margin-bottom: 10px;
   }
-  .view-options,
-  .stamp-controls {
+
+  .view-options {
     width: 100%;
     justify-content: flex-start;
   }
-  .mode-btn,
-  .stamp-add-btn,
-  .stamp-clear-btn {
-    padding: 7px 11px;
+
+  /* スマホ版ではセリフボタン群とセリフ編集パネルを非表示 */
+  .stamp-controls,
+  .stamp-editor-panel {
+    display: none !important;
+  }
+
+  /* スマホ版ではスタンプの操作（タップ・ドラッグ）を無効化 */
+  .stamps-layer,
+  .serif-stamp {
+    pointer-events: none !important;
+    touch-action: auto !important;
+    cursor: default !important;
+    outline: none !important;
+  }
+
+  .mode-btn {
+    padding: 6px 11px;
     font-size: 0.76rem;
   }
+
   .book-wrapper {
-    padding: 10px;
-    border-radius: 14px;
+    padding: 8px;
+    border-radius: 12px;
   }
+
+  /* スマホでも左右2列の見開き絵本型をキープ */
   .book-spread {
-    grid-template-columns: 1fr;
-    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
   }
-  .page-left,
+
+  .page-left {
+    border-radius: 10px 3px 3px 8px;
+    border-right: 1px solid rgba(0, 0, 0, 0.08);
+  }
+
   .page-right {
-    border-radius: 10px;
-    border-right: none;
+    border-radius: 3px 10px 8px 3px;
   }
+
+  .page-tag {
+    top: 6px;
+    font-size: 0.65rem;
+    padding: 2px 7px;
+  }
+
+  .page-left .page-tag {
+    left: 6px;
+  }
+
+  .page-right .page-tag {
+    right: 6px;
+  }
+
   .change-hint {
+    bottom: 6px;
+    font-size: 0.65rem;
+    padding: 2px 8px;
     opacity: 0.85;
+  }
+
+  .cover-back-plate {
+    padding: 10px;
+    gap: 5px;
+  }
+
+  .cover-back-plate .cover-badge {
+    font-size: 0.65rem;
+    padding: 2px 8px;
+  }
+
+  .cover-back-plate p {
     font-size: 0.68rem;
-    padding: 3px 9px;
+    line-height: 1.4;
   }
-  .serif-stamp {
-    padding: 12px 16px;
-    min-height: 44px;
-    font-size: 0.86rem;
-  }
+
   .text-boxes-row {
     flex-direction: column;
     gap: 12px;
     margin-top: 14px;
   }
+
   .text-box-unit textarea {
     height: 92px;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
+    padding: 10px 12px;
   }
+
   .controls {
     gap: 8px;
     margin-top: 16px;
   }
+
   .nav-btn {
-    padding: 10px 14px;
-    font-size: 0.84rem;
+    padding: 10px 12px;
+    font-size: 0.82rem;
     flex: 1 1 auto;
   }
+
   .spread-indicator {
     width: 100%;
     text-align: center;
     order: -1;
-    font-size: 0.84rem;
+    font-size: 0.82rem;
+    padding: 7px 14px;
   }
+
   .reset-btn {
     width: 100%;
     padding: 8px;
   }
+
   .dots {
-    gap: 9px;
+    gap: 8px;
     padding: 4px;
   }
+
   .dot {
-    width: 12px;
-    height: 12px;
+    width: 11px;
+    height: 11px;
   }
+
   .dot.cover-dot {
-    width: 16px;
+    width: 15px;
   }
+
   .modal-content {
     padding: 16px;
     border-radius: 16px;
   }
+
   .image-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
+
+  /* 見開き横並びのまま左右にめくれるように調整 */
   .flip-sheet {
-    width: 100%;
-    height: 50%;
+    width: 50%;
+    height: 100%;
   }
+
   .flip-sheet.flip-next {
-    top: auto;
-    bottom: 0;
-    transform-origin: top center;
-    animation-name: flipNextMobile;
+    top: 0;
+    bottom: auto;
+    right: 0;
+    transform-origin: left center;
+    animation-name: flipNextAnim;
   }
+
   .flip-sheet.flip-prev {
     top: 0;
-    transform-origin: bottom center;
-    animation-name: flipPrevMobile;
+    bottom: auto;
+    left: 0;
+    transform-origin: right center;
+    animation-name: flipPrevAnim;
   }
+
   .flip-next .flip-back,
   .flip-prev .flip-back {
-    transform: rotateX(180deg);
+    transform: rotateY(180deg);
   }
 }
 
