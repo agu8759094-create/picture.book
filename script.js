@@ -24,9 +24,7 @@ function createDefaultSpreads() {
       leftStamps: [],
       rightImg: COVER_IMAGE,
       rightText: "絵本のタイトルを入力してください", // ← 表紙の初期文章
-      rightStamps: [
-        { id: "s-cover-1", text: "タイトル！", x: 50, y: 24, style: "ribbon" }
-      ]
+      rightStamps: [ ]
     }
   ];
 
