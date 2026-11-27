@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>絵本レイアウトシミュレーター（全30ページ＋表紙・セリフスタンプ）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header>
+    <h1>📖 絵本シミュレーター</h1>
+    <p>表紙＋全30ページ（A4横向き比率）。①・②クリックで画像変更、セリフのドラッグ移動もできます</p>
+  </header>
+
+  <main class="simulator-container">
+    <!-- 上部ツールバー：表示モード＆セリフスタンプ操作 -->
+    <div class="toolbar">
+      <div class="view-options">
+        <span>A4横向き枠：</span>
+        <button class="mode-btn active" id="btnCover" onclick="setFitMode('cover')">枠いっぱい</button>
+        <button class="mode-btn" id="btnContain" onclick="setFitMode('contain')">全体表示</button>
+      </div>
+
+      <div class="stamp-controls">
+        <button class="stamp-add-btn" onclick="addStamp('left')">＋ ①にセリフ</button>
+        <button class="stamp-add-btn" onclick="addStamp('right')">＋ ②にセリフ</button>
+        <button class="stamp-clear-btn" onclick="clearCurrentStamps()">このページのセリフ全削除</button>
+      </div>
+    </div>
+
+    <!-- 見開き絵本エリア（①・②） -->
+    <div class="book-wrapper" id="bookWrapper">
+      <div class="book-spread" id="bookSpread">
+        <!-- 左ページ ① -->
+        <div class="page page-left" id="leftPage" onclick="handlePageClick('left', event)">
+          <span class="page-tag" id="leftPageLabel">見返し</span>
+          <div class="page-image-box" id="leftImageContainer"></div>
+          <div class="stamps-layer" id="leftStampsLayer"></div>
+          <div class="page-shadow-overlay" aria-hidden="true"></div>
+          <span class="change-hint">クリックして画像を変更</span>
+        </div>
+
+        <!-- 右ページ ② -->
+        <div class="page page-right" id="rightPage" onclick="handlePageClick('right', event)">
+          <span class="page-tag" id="rightPageLabel">② 表紙（1枚目）</span>
+          <div class="page-image-box" id="rightImageContainer"></div>
+          <div class="stamps-layer" id="rightStampsLayer"></div>
+          <div class="page-shadow-overlay" aria-hidden="true"></div>
+          <span class="change-hint">クリックして画像を変更</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 選択中セリフの編集バー（スタンプをクリックすると表示） -->
+    <div class="stamp-editor-panel" id="stampEditorPanel" style="display: none;">
+      <span class="stamp-editor-badge">💬 セリフ編集</span>
+      <input type="text" id="stampTextInput" placeholder="セリフを入力...">
+      <select id="stampStyleSelect" title="吹き出しスタイル">
+        <option value="speech">丸吹き出し</option>
+        <option value="thought">もくもく/ソフト</option>
+        <option value="ribbon">リボン/ラベル</option>
+      </select>
+      <button class="stamp-delete-btn" onclick="deleteSelectedStamp()">削除</button>
+      <button class="stamp-done-btn" onclick="deselectStamp()">完了</button>
+    </div>
+
+    <!-- テキスト入力エリア（3・4） -->
+    <div class="text-boxes-row" id="textBoxesRow">
+      <div class="text-box-unit">
+        <div class="text-box-label">
+          <span id="leftTextLabel">3（左ページの文章）</span>
+          <span id="leftImageNameDisplay">—</span>
+        </div>
+        <textarea id="leftTextInput" placeholder="ここに左ページのお話を入力してください..."></textarea>
+      </div>
+
+      <div class="text-box-unit">
+        <div class="text-box-label">
+          <span id="rightTextLabel">4（表紙のタイトル・紹介文）</span>
+          <span id="rightImageNameDisplay">illusut1.png</span>
+        </div>
+        <textarea id="rightTextInput" placeholder="ここに右ページのお話を入力してください..."></textarea>
+      </div>
+    </div>
+
+    <!-- 操作ボタン -->
+    <div class="controls">
+      <button class="nav-btn" id="prevBtn" onclick="changeSpread(-1)">◀ 前の見開き</button>
+      <div class="spread-indicator" id="spreadIndicator">表紙（1枚目）/ 全30ページ</div>
+      <button class="nav-btn" id="nextBtn" onclick="changeSpread(1)">次の見開き ▶</button>
+      <button class="reset-btn" onclick="resetAllData()">保存データをリセット</button>
+    </div>
+
+    <!-- ページドット -->
+    <div class="dots" id="dotsContainer"></div>
+  </main>
+
+  <!-- 画像選択モーダル -->
+  <div class="modal-overlay" id="imageModal" onclick="closeModalOnBg(event)">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalTitle">画像を選択してください</h2>
+        <button class="close-modal" onclick="closeImageModal()">&times;</button>
+      </div>
+      <div class="image-grid" id="imageGrid"></div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
