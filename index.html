@@ -1,115 +1,1327 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>絵本レイアウトシミュレーター（全30ページ＋表紙・セリフスタンプ）</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> 絵本シミュレーター</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 絵本に合う丸みのある日本語フォント -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* 基本フォント設定 */
+        body {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            background-color: #ebe6df;
+            background-image: 
+                radial-gradient(at 20% 20%, rgba(255, 252, 247, 0.8) 0px, transparent 50%),
+                radial-gradient(at 80% 80%, rgba(218, 208, 194, 0.6) 0px, transparent 50%);
+            color: #3d352e;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* 3Dパースペクティブ空間 */
+        .book-viewport {
+            perspective: 2400px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem 0;
+        }
+
+        /* 
+         * 見開きコンテナ（A4横 × 2枚 = 2.828 : 1）
+         * 画面サイズに応じてレスポンシブに最大幅・高さを制限
+         */
+        .book-spread {
+            position: relative;
+            width: min(94vw, 1180px);
+            aspect-ratio: 2.828 / 1;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        /* 表紙モード（閉じている状態）のときは、見開きの右半分だけが中央に見えるようシフト */
+        .book-spread.is-cover-mode {
+            transform: translateX(-25%);
+        }
+
+        /* 裏表紙モード（最後に閉じた状態）のときは、左半分だけが中央に見えるようシフト */
+        .book-spread.is-backcover-mode {
+            transform: translateX(25%);
+        }
+
+        /* 本の土台（左右の静的なページ） */
+        .book-base {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            border-radius: 6px;
+        }
+
+        /* 左ページ・右ページの共通スタイル */
+        .page-half {
+            position: relative;
+            width: 50%;
+            height: 100%;
+            background-color: #fdfbf7;
+            overflow: hidden;
+            box-sizing: border-box;
+            transition: opacity 0.3s ease, box-shadow 0.4s ease;
+        }
+
+        /* 左ページ固有の装飾（厚み・角丸・影） */
+        .page-left {
+            border-radius: 6px 0 0 6px;
+            box-shadow: 
+                -6px 8px 20px rgba(45, 35, 25, 0.22),
+                -2px 0 0 #e6dfd5,
+                -4px 1px 0 #d6cec2,
+                -6px 2px 0 #c7beb0,
+                inset -24px 0 36px -12px rgba(45, 35, 25, 0.18); /* 中央ノドの影 */
+        }
+
+        /* 右ページ固有の装飾（厚み・角丸・影） */
+        .page-right {
+            border-radius: 0 6px 6px 0;
+            box-shadow: 
+                6px 8px 20px rgba(45, 35, 25, 0.22),
+                2px 0 0 #e6dfd5,
+                4px 1px 0 #d6cec2,
+                6px 2px 0 #c7beb0,
+                inset 24px 0 36px -12px rgba(45, 35, 25, 0.18); /* 中央ノドの影 */
+        }
+
+        /* 表紙表示時の右ページ（ハードカバーらしい重厚な影と背表紙の溝） */
+        .book-spread.is-cover-mode .page-right {
+            border-radius: 3px 8px 8px 3px;
+            box-shadow: 
+                10px 14px 28px rgba(35, 25, 15, 0.32),
+                3px 2px 0 #e5ddd0,
+                6px 4px 0 #cfc5b6,
+                inset 14px 0 18px -6px rgba(0, 0, 0, 0.22);
+        }
+
+        /* 表紙モード時は左ページを非表示 */
+        .book-spread.is-cover-mode .page-left {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* 裏表紙モード時は右ページを非表示 */
+        .book-spread.is-backcover-mode .page-right {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* 紙の微細な質感オーバーレイ */
+        .paper-texture {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background-image: linear-gradient(
+                90deg,
+                rgba(0,0,0,0.03) 0%,
+                rgba(255,255,255,0.15) 8%,
+                rgba(255,255,255,0) 50%,
+                rgba(0,0,0,0.02) 95%,
+                rgba(0,0,0,0.08) 100%
+            );
+            z-index: 5;
+        }
+
+        /* ページ内のイラスト表示領域 */
+        .page-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            background-color: #faf8f5;
+        }
+
+        /* 見返し（白紙）用のスタイル */
+        .endpaper-sheet {
+            width: 100%;
+            height: 100%;
+            background-color: #f4efe6;
+            background-image: radial-gradient(#e3dcd0 0.75px, transparent 0.75px);
+            background-size: 16px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #b5aa99;
+            font-size: 0.85rem;
+            letter-spacing: 0.1em;
+        }
+
+        /* ハードカバーの背表紙の溝（表紙・見返し用アクセント） */
+        .spine-crease-right {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 12px;
+            width: 2px;
+            background: linear-gradient(90deg, rgba(0,0,0,0.14), rgba(255,255,255,0.4));
+            z-index: 6;
+            pointer-events: none;
+        }
+
+        .spine-crease-left {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            right: 12px;
+            width: 2px;
+            background: linear-gradient(90deg, rgba(255,255,255,0.4), rgba(0,0,0,0.14));
+            z-index: 6;
+            pointer-events: none;
+        }
+
+        /* 3D ページめくりアニメーション用シート */
+        .flipping-leaf {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 50%;
+            height: 100%;
+            transform-origin: left center;
+            transform-style: preserve-3d;
+            z-index: 30;
+            pointer-events: none;
+            transition: transform 0.75s cubic-bezier(0.32, 0.04, 0.25, 1);
+        }
+
+        .flipping-face {
+            position: absolute;
+            inset: 0;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            background-color: #fdfbf7;
+            overflow: hidden;
+        }
+
+        .flipping-face.front {
+            border-radius: 0 6px 6px 0;
+            box-shadow: 
+                inset 20px 0 30px -10px rgba(0,0,0,0.18),
+                4px 6px 16px rgba(0,0,0,0.15);
+        }
+
+        .flipping-face.back {
+            transform: rotateY(180deg);
+            border-radius: 6px 0 0 6px;
+            box-shadow: 
+                inset -20px 0 30px -10px rgba(0,0,0,0.18),
+                -4px 6px 16px rgba(0,0,0,0.15);
+        }
+
+        /* ページクリック領域（左右めくりホバー演出） */
+        .click-zone {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 22%;
+            z-index: 20;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.25s ease;
+        }
+        .click-zone:hover {
+            opacity: 1;
+        }
+        .click-zone-prev {
+            left: 0;
+            justify-content: flex-start;
+            padding-left: 14px;
+            background: linear-gradient(90deg, rgba(0,0,0,0.08), transparent);
+        }
+        .click-zone-next {
+            right: 0;
+            justify-content: flex-end;
+            padding-right: 14px;
+            background: linear-gradient(270deg, rgba(0,0,0,0.08), transparent);
+        }
+
+        /* テキストエリアのスクロールバー装飾 */
+        textarea::-webkit-scrollbar {
+            width: 6px;
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background-color: #d1c7b8;
+            border-radius: 3px;
+        }
+
+        /* ドラッグ＆ドロップ時のハイライト */
+        body.drag-over::after {
+            content: "画像ファイルをドロップして一括読み込み";
+            position: fixed;
+            inset: 16px;
+            background: rgba(61, 53, 46, 0.88);
+            color: #fff;
+            border: 3px dashed #f59e0b;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            font-weight: bold;
+            z-index: 100;
+            pointer-events: none;
+        }
+    </style>
 </head>
-<body>
+<body class="min-h-screen flex flex-col justify-between">
 
-  <header>
-    <h1>📖 絵本シミュレーター</h1>
-    <p>表紙＋全30ページ（A4横向き比率）。①・②クリックで画像変更、セリフのドラッグ移動もできます</p>
-  </header>
+    <!-- ヘッダー＆ツールバー -->
+    <header class="bg-[#f8f5f0]/90 backdrop-blur-md border-b border-[#dfd7ca] sticky top-0 z-40 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- タイトル -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-sm font-bold text-lg">
+                    📖
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-[#3d352e] leading-tight">絵本シミュレーター</h1>
+                    <p class="text-[11px] text-[#7a6f64]"></p>
+                </div>
+            </div>
 
-  <main class="simulator-container">
-    <!-- 上部ツールバー：表示モード＆セリフスタンプ操作 -->
-    <div class="toolbar">
-      <div class="view-options">
-        <span>A4横向き枠：</span>
-        <button class="mode-btn active" id="btnCover" onclick="setFitMode('cover')">枠いっぱい</button>
-        <button class="mode-btn" id="btnContain" onclick="setFitMode('contain')">全体表示</button>
-      </div>
+            <!-- アクションボタン群 -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- 画像一括読み込みボタン -->
+                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 text-[#4a4036] border border-[#d6cdc0] text-xs sm:text-sm font-medium shadow-sm transition">
+                    <span>画像を読み込む</span>
+                    <input type="file" id="imageUploadInput" multiple accept="image/*" class="hidden">
+                </label>
 
-      <div class="stamp-controls">
-        <button class="stamp-add-btn" onclick="addStamp('left')">＋ ①にセリフ</button>
-        <button class="stamp-add-btn" onclick="addStamp('right')">＋ ②にセリフ</button>
-        <button class="stamp-clear-btn" onclick="clearCurrentStamps()">このページのセリフ全削除</button>
-      </div>
-    </div>
+                <!-- 現在の見開きを1枚PNG保存 -->
+                <button id="exportSinglePngBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-800 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                    <span>このページをPNG保存</span>
+                </button>
 
-    <!-- 見開き絵本エリア（①・②） -->
-    <div class="book-wrapper" id="bookWrapper">
-      <div class="book-spread" id="bookSpread">
-        <!-- 左ページ ① -->
-        <div class="page page-left" id="leftPage" onclick="handlePageClick('left', event)">
-          <span class="page-tag" id="leftPageLabel">見返し</span>
-          <div class="page-image-box" id="leftImageContainer"></div>
-          <div class="stamps-layer" id="leftStampsLayer"></div>
-          <div class="page-shadow-overlay" aria-hidden="true"></div>
-          <span class="change-hint">クリックして画像を変更</span>
+                <!-- 全ページA4 PNG一覧＆一括保存モーダルを開くボタン -->
+                <button id="openAllPngModalBtn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                    <span>全ページPNG出力</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ領域 -->
+    <main class="flex-1 flex flex-col items-center justify-center w-full max-w-7xl mx-auto px-2 sm:px-4 py-3 gap-3">
+
+        <!-- 現在の見開きステータス＆ジャンプ操作バー -->
+        <div class="w-full max-w-5xl flex flex-wrap items-center justify-between gap-2 bg-[#f8f5f0]/80 px-4 py-2 rounded-2xl border border-[#dfd7ca] shadow-sm">
+            <div class="flex items-center gap-2">
+                <span id="spreadBadge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-xs">
+                    表紙
+                </span>
+                <span id="spreadTitleLabel" class="text-xs sm:text-sm font-medium text-[#5c5248]">
+                    cover.png
+                </span>
+            </div>
+
+            <!-- ページジャンプ・スライダー＆セレクト -->
+            <div class="flex items-center gap-3 flex-1 sm:flex-initial justify-end">
+                <input type="range" id="spreadSlider" min="0" max="16" value="0" class="w-28 sm:w-44 accent-amber-600 cursor-pointer">
+                <select id="spreadSelect" class="bg-white border border-[#d6cdc0] rounded-lg px-2.5 py-1 text-xs sm:text-sm text-[#3d352e] focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    <!-- JSで動的に生成 -->
+                </select>
+            </div>
         </div>
 
-        <!-- 右ページ ② -->
-        <div class="page page-right" id="rightPage" onclick="handlePageClick('right', event)">
-          <span class="page-tag" id="rightPageLabel">② 表紙（1枚目）</span>
-          <div class="page-image-box" id="rightImageContainer"></div>
-          <div class="stamps-layer" id="rightStampsLayer"></div>
-          <div class="page-shadow-overlay" aria-hidden="true"></div>
-          <span class="change-hint">クリックして画像を変更</span>
+        <!-- 絵本本体（3Dステージ） -->
+        <div class="book-viewport" id="bookViewport">
+            <div class="book-spread is-cover-mode" id="bookSpread">
+                <!-- 静的な左右ページベース -->
+                <div class="book-base">
+                    <!-- 左ページ -->
+                    <div class="page-half page-left" id="leftPageContainer">
+                        <div id="leftPageContent" class="w-full h-full"></div>
+                        <div class="spine-crease-left" id="leftSpineCrease" style="display:none;"></div>
+                        <div class="paper-texture"></div>
+                        <!-- 前のページへ戻るクリック領域 -->
+                        <div class="click-zone click-zone-prev" id="zonePrev" title="前のページ">
+                            <span class="w-9 h-9 rounded-full bg-black/40 text-white flex items-center justify-center text-lg backdrop-blur-sm">‹</span>
+                        </div>
+                    </div>
+
+                    <!-- 右ページ -->
+                    <div class="page-half page-right" id="rightPageContainer">
+                        <div id="rightPageContent" class="w-full h-full"></div>
+                        <div class="spine-crease-right" id="rightSpineCrease"></div>
+                        <div class="paper-texture"></div>
+                        <!-- 次のページへ進むクリック領域 -->
+                        <div class="click-zone click-zone-next" id="zoneNext" title="次のページ">
+                            <span class="w-9 h-9 rounded-full bg-black/40 text-white flex items-center justify-center text-lg backdrop-blur-sm">›</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- 3Dめくりアニメーション用の動的リーフがここに一時挿入される -->
+            </div>
         </div>
-      </div>
-    </div>
 
-    <!-- 選択中セリフの編集バー（スタンプをクリックすると表示） -->
-    <div class="stamp-editor-panel" id="stampEditorPanel" style="display: none;">
-      <span class="stamp-editor-badge">💬 セリフ編集</span>
-      <input type="text" id="stampTextInput" placeholder="セリフを入力...">
-      <select id="stampStyleSelect" title="吹き出しスタイル">
-        <option value="speech">丸吹き出し</option>
-        <option value="thought">もくもく/ソフト</option>
-        <option value="ribbon">リボン/ラベル</option>
-      </select>
-      <button class="stamp-delete-btn" onclick="deleteSelectedStamp()">削除</button>
-      <button class="stamp-done-btn" onclick="deselectStamp()">完了</button>
-    </div>
-
-    <!-- テキスト入力エリア（3・4） -->
-    <div class="text-boxes-row" id="textBoxesRow">
-      <div class="text-box-unit">
-        <div class="text-box-label">
-          <span id="leftTextLabel">3（左ページの文章）</span>
-          <span id="leftImageNameDisplay">—</span>
+        <!-- ページ送りコントロールボタン -->
+        <div class="flex items-center justify-center gap-4 my-1">
+            <button id="prevBtn" class="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-amber-50 active:scale-95 text-[#3d352e] border border-[#d6cdc0] font-bold text-sm shadow-sm transition disabled:opacity-40 disabled:pointer-events-none">
+                <span>◀</span> 前ページ
+            </button>
+            <!--<span class="text-xs text-[#7a6f64] hidden sm:inline"></span>-->
+            <button id="nextBtn" class="flex items-center gap-1.5 px-5 py-2 rounded-full bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-bold text-sm shadow-md transition disabled:opacity-40 disabled:pointer-events-none">
+                次ページ <span>▶</span>
+            </button>
         </div>
-        <textarea id="leftTextInput" placeholder="ここに左ページのお話を入力してください..."></textarea>
-      </div>
 
-      <div class="text-box-unit">
-        <div class="text-box-label">
-          <span id="rightTextLabel">4（表紙のタイトル・紹介文）</span>
-          <span id="rightImageNameDisplay">illusut1.png</span>
+        <!-- 各ページの内容（ストーリーテキスト）表示・編集エリア -->
+        <section class="w-full max-w-5xl bg-[#fcfaf7] rounded-2xl border border-[#dfd7ca] shadow-sm p-3 sm:p-4">
+            <div class="flex items-center justify-between mb-2">
+                <h2 class="text-xs sm:text-sm font-bold text-[#5c5248] flex items-center gap-1.5">
+                    <span>テキスト</span>
+                    <span class="text-[11px] font-normal text-[#8c8073]"></span>
+                </h2>
+                <button id="resetTextBtn" class="text-[11px] text-[#8c8073] hover:text-amber-700 underline">
+                    テキストリセット
+                </button>
+            </div>
+
+            <!-- テキストエリアのコンテナ（表紙時は1枠、見開き時は左右2枠） -->
+            <div id="textEditorGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- 左ページ用テキストボックス -->
+                <div id="leftTextWrapper" class="flex flex-col bg-white rounded-xl border border-[#e3dcd0] p-2.5 transition">
+                    <div class="flex items-center justify-between mb-1">
+                        <span id="leftTextLabel" class="text-xs font-bold text-amber-800">左1ページ目</span>
+                        <span id="leftFileLabel" class="text-[11px] text-[#968a7c]">1.png</span>
+                    </div>
+                    <textarea id="leftPageTextarea" rows="3" class="w-full text-sm text-[#3d352e] bg-transparent resize-none focus:outline-none leading-relaxed" placeholder="文章を入力..."></textarea>
+                </div>
+
+                <!-- 右ページ用テキストボックス -->
+                <div id="rightTextWrapper" class="flex flex-col bg-white rounded-xl border border-[#e3dcd0] p-2.5 transition">
+                    <div class="flex items-center justify-between mb-1">
+                        <span id="rightTextLabel" class="text-xs font-bold text-amber-800">右2ページ目</span>
+                        <span id="rightFileLabel" class="text-[11px] text-[#968a7c]">2.png</span>
+                    </div>
+                    <textarea id="rightPageTextarea" rows="3" class="w-full text-sm text-[#3d352e] bg-transparent resize-none focus:outline-none leading-relaxed" placeholder="文章を入力..."></textarea>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- フッター -->
+    <footer class="text-center py-2.5 text-[11px] text-[#8c8073]">
+        絵本プロジェクト 2026
+    </footer>
+
+    <!-- 全ページA4 PNG出力・プレビュー＆個別/一括ダウンロードモーダル -->
+    <div id="pngExportModal" class="fixed inset-0 bg-black/60 backdrop-blur-xs hidden items-center justify-center z-50 p-3 sm:p-5">
+        <div class="bg-[#fcfaf7] rounded-2xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-[#d6cdc0] overflow-hidden">
+            <!-- モーダルヘッダー -->
+            <div class="px-5 py-3.5 bg-white border-b border-[#e3dcd0] flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-base sm:text-lg font-bold text-[#3d352e] flex items-center gap-2">
+                        <span>印刷用PNGダウンロード</span>
+                    </h3>
+                    <p class="text-xs text-[#7a6f64]">個別保存または全17枚の一括連続ダウンロードができます。</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="downloadAllSequentiallyBtn" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition disabled:opacity-50">
+                        ⬇全て一括保存
+                    </button>
+                    <button id="closePngModalBtn" class="px-3 py-2 rounded-xl bg-[#ebe6df] hover:bg-[#dfd7ca] text-[#3d352e] text-xs sm:text-sm font-bold transition">
+                        ✕ 閉じる
+                    </button>
+                </div>
+            </div>
+
+            <!-- セキュリティ制限時の案内バナー（必要時のみ表示） -->
+            <div id="corsWarningBanner" class="hidden bg-amber-50 border-b border-amber-300 px-5 py-3 text-xs sm:text-sm text-amber-950">
+                <p class="font-bold mb-1">⚠️ ブラウザの制限により、PNG書き出しがブロックされました</p>
+                <p class="text-xs leading-relaxed">
+                    HTMLファイルを直接開いた（<code class="bg-amber-100 px-1 rounded">file:///</code>）状態では、ダウンロード制限されています。<br>
+                    一度この画面を閉じ、画面右上の<strong>「画像読み込み」</strong>ボタンから画像を選択するか、<strong>ブラウザ画面へ画像をドラッグ＆ドロップ</strong>してから再度お試しください。
+                </p>
+            </div>
+
+            <!-- 進捗ステータスバー -->
+            <div id="modalProgressContainer" class="px-5 py-2.5 bg-[#f4efe6] border-b border-[#e3dcd0] flex items-center justify-between gap-4">
+                <span id="modalStatusText" class="text-xs font-bold text-[#5c5248]">PNGを生成しています...</span>
+                <div class="w-40 sm:w-64 bg-[#dfd7ca] rounded-full h-2.5 overflow-hidden">
+                    <div id="modalProgressFill" class="bg-emerald-600 h-full transition-all duration-150" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- 生成されたA4 PNGカードのグリッド一覧 -->
+            <div id="pngPreviewGrid" class="flex-1 overflow-y-auto p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- JSで各見開きのPNGカードを生成して挿入 -->
+            </div>
         </div>
-        <textarea id="rightTextInput" placeholder="ここに右ページのお話を入力してください..."></textarea>
-      </div>
     </div>
 
-    <!-- 操作ボタン -->
-    <div class="controls">
-      <button class="nav-btn" id="prevBtn" onclick="changeSpread(-1)">◀ 前の見開き</button>
-      <div class="spread-indicator" id="spreadIndicator">表紙（1枚目）/ 全30ページ</div>
-      <button class="nav-btn" id="nextBtn" onclick="changeSpread(1)">次の見開き ▶</button>
-      <button class="reset-btn" onclick="resetAllData()">保存データをリセット</button>
+    <!-- カスタム通知トースト（alertの代わり） -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 max-w-md bg-[#3d352e] text-white px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-medium transform translate-y-24 opacity-0 transition-all duration-300 z-50 pointer-events-none leading-relaxed">
+        通知メッセージ
     </div>
 
-    <!-- ページドット -->
-    <div class="dots" id="dotsContainer"></div>
-  </main>
+    <script>
+        /**
+         * =========================================================================
+         * 1. 絵本ページ構成・ストーリーテキスト初期データ
+         * =========================================================================
+         */
+         const INITIAL_STORY_DATA = {
+            cover: "『わんわんらんど\n〜せんきょにいくもん！〜』\n作・絵：絵本プロジェクト（仮）",
+            1: "ここは、わんわんランド。もんたと いぬたちは、なかよく くらしていました。",
+            3: "でも、「こうえんが よごれてる！」\n「おみずが たりないよ！」みんな こまっていました。",
+            4:"「どうしよう？」もんたは かんがえました。",
+            5:"そのとき……「ハックション！」\nもんたが おおきなくしゃみ！",
+            6:"ピカーーーーッ！「わわわわわ！」\nもんたの からだが　ひかりにつつまれました。",
+            7:"ぐるぐる　ぐるぐる……\nもんたは どこかへ とんでいきます。",
+            8:"ドスン！「いたた……。」ここは どこ？",
+            9:"もんたが めを あけると……「おおきいっ！」\nおおきな タワーが みえます。東京タワーです！",
+            10:"もんたが あるいていると……きれいな こうえんを みつけました。\n「わあ！」こどもたちがたのしそうに あそんでいます。",
+            11:"まちでは、 いろいろな ひとが はたらいていました。\nこうえんを きれいにする ひと。",
+            12:"みちを きれいにする ひと。\nみんなの くらしを ささえる ひと。",
+            13:"「ここは どこですか？」\nもんたが たずねると……",
+            14:"「ここは 港区だよ。」\nまちの人が やさしく おしえてくれました。",
+            15:"「港区では、 まちの みんなが くらしやすくなるように、\n いろいろな ことを かんがえているんだよ。」もんたは ききました。\n「まちのことは、 だれが きめるの？」",
+            16:"まちの人が こたえました。\n「みんなで えらんだ人たちが、\n まちのことを きめているんだよ。」もんたはききました。\n「どうやってきめるの？」",
+            17:"「みんなが　てをあげたり、かみにまるをかいたりして、\nじぶんの『これがすき！』ってきもちを\nひとりずつおしえるんだ。",
+            18:"みんながおしえてくれた　きもちをかぞえて、\nいちばんおおかったひとにきめるんだよ」\n「みんながえらぶの？」\nもんたはびっくり！",
+            19:"まちの人は にっこり わらって、\n「そう。それが せんきょ なんだよ。」",
+            20:"「せんきょ……！」\nもんたは わんわんランドを おもいだしました。\n「わんわんランドでも やってみよう！」",
+            21:"くしゅん\nもんたはおおきなくしゃみをしました",
+            22:"わんわんランドに かえってきた もんた。\n「みんな！みんなのことをみんなで\n きめるために、 せんきょを しよう！」",
+            23:"「せんきょって なあに？」\nもんたは おしえてあげました。\n「みんなのかんがえをきちんときいて　\nわんわんランドのことを決める犬を えらぶんだよ。」",
+            24:"(いぬたち)\n「ぼく やりたい！」「わたしも やりたい！」\n「みんなの はなしをききます！」",
+            25:"①「オレンジジュースが　でる　すいどうをつくります！」\n②「みなとくのような　きれいな　まちづくりをします！\nそのために、みんなのちからを　かりたい！」（もんた）",
+            26:"③「やさいを　ぜんぶ　おかしにします！」\nみんなはだれにリーダーになってほしい？",
+            
+            27:"いよいよ……せんきょの ひ！\nいぬたちは ひとりずつじぶんのかわりとなって\nまちのことをきめてくれるいぬをえらびました。\n「どの いぬに おねがいしようかな？」",
+            28:"そして……\n「いちばん えらばれたのは……」\n「もんた！」\n「わーーーん！」",
+            29:"もんたは いいました。「ぼくだけで きめないよ。」\n「みんなで はなして、 みんなで かんがえよう！」",
+            30:"わんわんランドでは、もんたやほかのいぬたちが \nみんなで まちを つくっていきました。\nみんなで えらぶ。 みんなで かんがえる。\nわん！　おしまい。"
+            
+        };
 
-  <!-- 画像選択モーダル -->
-  <div class="modal-overlay" id="imageModal" onclick="closeModalOnBg(event)">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2 id="modalTitle">画像を選択してください</h2>
-        <button class="close-modal" onclick="closeImageModal()">&times;</button>
-      </div>
-      <div class="image-grid" id="imageGrid"></div>
-    </div>
-  </div>
+        // 現在のストーリーテキストデータ（編集可能）
+        let storyData = { ...INITIAL_STORY_DATA };
 
-  <script src="script.js"></script>
+        // 全17シートの見開き構成リスト
+        // 0: 表紙(cover), 1: 見返し(白紙), 2〜16: 1-2P 〜 29-30P
+        const SPREADS = [
+            { index: 0, type: 'cover', badge: '表紙', title: 'cover.png', leftKey: null, rightKey: 'cover' },
+            { index: 1, type: 'endpaper', badge: '見返し', title: '遊び紙', leftKey: 'endpaper_L', rightKey: 'endpaper_R' }
+        ];
+
+        for (let p = 1; p <= 30; p += 2) {
+            const spreadIdx = SPREADS.length;
+            SPREADS.push({
+                index: spreadIdx,
+                type: 'content',
+                badge: `${p} - ${p + 1} ページ`,
+                title: `左: ${p}.png ／ 右: ${p + 1}.png`,
+                leftKey: p,
+                rightKey: p + 1
+            });
+        }
+
+        /**
+         * =========================================================================
+         * 2. 状態管理変数＆トースト通知ユーティリティ
+         * =========================================================================
+         */
+        let currentSpreadIndex = 0;
+        let isFlipping = false;
+        let toastTimer = null;
+
+        // 画像キャッシュ（キー: 'cover', '1'〜'30'）
+        const imageSourceMap = {};
+        const loadedImageElements = {};
+
+        function showToast(message, duration = 3400) {
+            const toast = document.getElementById('toastNotification');
+            toast.textContent = message;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, duration);
+        }
+
+        /**
+         * =========================================================================
+         * 3. ダミーイラスト（フォールバックCanvas）生成＆ローカル画像読み込み処理
+         * =========================================================================
+         */
+        function createPlaceholderCanvas(key) {
+            const canvas = document.createElement('canvas');
+            // A4横比率 (1414 x 1000)
+            canvas.width = 1414;
+            canvas.height = 1000;
+            const ctx = canvas.getContext('2d');
+
+            const isCover = key === 'cover';
+            const num = isCover ? 0 : parseInt(key, 10);
+
+            // パステル調の優しい背景グラデーション
+            const hue = isCover ? 34 : (num * 23) % 360;
+            const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            if (isCover) {
+                grad.addColorStop(0, '#f6e6ce');
+                grad.addColorStop(1, '#e8cfa8');
+            } else {
+                grad.addColorStop(0, `hsl(${hue}, 45%, 95%)`);
+                grad.addColorStop(1, `hsl(${(hue + 30) % 360}, 40%, 89%)`);
+            }
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 装飾用の内枠
+            ctx.strokeStyle = isCover ? '#b88b58' : `hsl(${hue}, 30%, 75%)`;
+            ctx.lineWidth = 6;
+            ctx.strokeRect(48, 48, canvas.width - 96, canvas.height - 96);
+
+            // 中央のイラスト風サークル
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.beginPath();
+            ctx.arc(canvas.width / 2, canvas.height / 2 - 20, 210, 0, Math.PI * 2);
+            ctx.fill();
+
+            // ファイル名表示
+            ctx.fillStyle = isCover ? '#6e4720' : '#4a4238';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            if (isCover) {
+                ctx.font = 'bold 64px "Zen Maru Gothic", sans-serif';
+                ctx.fillText('絵本 表紙 (cover.png)', canvas.width / 2, canvas.height / 2 - 40);
+                ctx.font = '32px "Zen Maru Gothic", sans-serif';
+                ctx.fillStyle = '#855c33';
+                ctx.fillText('プレビュー画像', canvas.width / 2, canvas.height / 2 + 40);
+            } else {
+                ctx.font = 'bold 84px "Zen Maru Gothic", sans-serif';
+                ctx.fillText(`${num}.png`, canvas.width / 2, canvas.height / 2 - 45);
+                ctx.font = '34px "Zen Maru Gothic", sans-serif';
+                ctx.fillStyle = '#73685c';
+                ctx.fillText(`第 ${num} ページ イラスト領域`, canvas.width / 2, canvas.height / 2 + 40);
+            }
+
+            // 下部ガイドテキスト
+            ctx.font = '24px "Zen Maru Gothic", sans-serif';
+            ctx.fillStyle = 'rgba(90, 80, 70, 0.7)';
+            ctx.fillText('※同フォルダに画像を置くか、画面へドラッグ＆ドロップすると実画像に切り替わります', canvas.width / 2, canvas.height - 95);
+
+            return canvas;
+        }
+
+        // 全31枚（cover + 1〜30）の初期読み込み（ローカル画像があれば使い、なければダミーを生成）
+        function initializeImages() {
+            const keys = ['cover'];
+            for (let i = 1; i <= 30; i++) keys.push(String(i));
+
+            keys.forEach(key => {
+                const fileName = `${key}.png`;
+                const img = new Image();
+                img.onload = () => {
+                    imageSourceMap[key] = img.src;
+                    loadedImageElements[key] = img;
+                    renderCurrentSpread();
+                };
+                img.onerror = () => {
+                    // ローカルに画像が存在しない場合はダミーCanvasを生成
+                    const placeholder = createPlaceholderCanvas(key);
+                    imageSourceMap[key] = placeholder.toDataURL('image/png');
+                    loadedImageElements[key] = placeholder;
+                    renderCurrentSpread();
+                };
+                img.src = fileName;
+            });
+        }
+
+        // ユーザーがファイル選択またはドラッグ＆ドロップで読み込んだ画像を反映
+        function handleUploadedFiles(fileList) {
+            if (!fileList || fileList.length === 0) return;
+            let loadedCount = 0;
+
+            Array.from(fileList).forEach(file => {
+                if (!file.type.startsWith('image/')) return;
+                // ファイル名から拡張子を除いた部分を取得 (例: "cover.png" -> "cover", "01.png" -> "1")
+                const baseName = file.name.replace(/\.[^/.]+$/, '').toLowerCase();
+                let key = null;
+
+                if (baseName === 'cover') {
+                    key = 'cover';
+                } else {
+                    const num = parseInt(baseName, 10);
+                    if (!isNaN(num) && num >= 1 && num <= 30) {
+                        key = String(num);
+                    }
+                }
+
+                if (key) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const img = new Image();
+                        img.onload = () => {
+                            imageSourceMap[key] = e.target.result;
+                            loadedImageElements[key] = img;
+                            loadedCount++;
+                            renderCurrentSpread();
+                            showToast(`${loadedCount}枚の画像を読み込みました！`);
+                        };
+                        img.src = e.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+
+        /**
+         * =========================================================================
+         * 4. 画面描画・3Dページめくりアニメーション制御
+         * =========================================================================
+         */
+        const bookSpread = document.getElementById('bookSpread');
+        const leftPageContent = document.getElementById('leftPageContent');
+        const rightPageContent = document.getElementById('rightPageContent');
+        const leftSpineCrease = document.getElementById('leftSpineCrease');
+        const rightSpineCrease = document.getElementById('rightSpineCrease');
+
+        const spreadBadge = document.getElementById('spreadBadge');
+        const spreadTitleLabel = document.getElementById('spreadTitleLabel');
+        const spreadSlider = document.getElementById('spreadSlider');
+        const spreadSelect = document.getElementById('spreadSelect');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+
+        const textEditorGrid = document.getElementById('textEditorGrid');
+        const leftTextWrapper = document.getElementById('leftTextWrapper');
+        const rightTextWrapper = document.getElementById('rightTextWrapper');
+        const leftTextLabel = document.getElementById('leftTextLabel');
+        const rightTextLabel = document.getElementById('rightTextLabel');
+        const leftFileLabel = document.getElementById('leftFileLabel');
+        const rightFileLabel = document.getElementById('rightFileLabel');
+        const leftPageTextarea = document.getElementById('leftPageTextarea');
+        const rightPageTextarea = document.getElementById('rightPageTextarea');
+
+        // 指定したキー（'cover', 'endpaper_L', '1'〜'30'）のHTML要素を生成
+        function buildPageHTML(key) {
+            if (!key) return '';
+            if (key === 'endpaper_L' || key === 'endpaper_R') {
+                return `<div class="endpaper-sheet"><span>見返し</span></div>`;
+            }
+            const src = imageSourceMap[key] || '';
+            return `<img src="${src}" alt="${key}.png" class="page-image" draggable="false">`;
+        }
+
+        // 現在の見開き状態をDOMに反映
+        function renderCurrentSpread() {
+            const spread = SPREADS[currentSpreadIndex];
+
+            // 表紙モードか見開きモードかのクラス切替
+            if (spread.type === 'cover') {
+                bookSpread.classList.add('is-cover-mode');
+            } else {
+                bookSpread.classList.remove('is-cover-mode');
+            }
+
+            // 背表紙の溝（ハードカバーの折り目）の表示制御
+            rightSpineCrease.style.display = (spread.type === 'cover' || spread.type === 'endpaper') ? 'block' : 'none';
+            leftSpineCrease.style.display = (spread.type === 'endpaper') ? 'block' : 'none';
+
+            // 左右ページのコンテンツ描画
+            leftPageContent.innerHTML = buildPageHTML(spread.leftKey);
+            rightPageContent.innerHTML = buildPageHTML(spread.rightKey);
+
+            // UIラベル・コントロール更新
+            spreadBadge.textContent = spread.badge;
+            spreadTitleLabel.textContent = spread.title;
+            spreadSlider.value = currentSpreadIndex;
+            spreadSelect.value = currentSpreadIndex;
+
+            prevBtn.disabled = currentSpreadIndex === 0;
+            nextBtn.disabled = currentSpreadIndex === SPREADS.length - 1;
+            document.getElementById('zonePrev').style.display = currentSpreadIndex === 0 ? 'none' : 'flex';
+            document.getElementById('zoneNext').style.display = currentSpreadIndex === SPREADS.length - 1 ? 'none' : 'flex';
+
+            // テキスト編集エリアの更新
+            updateTextEditorUI(spread);
+        }
+
+        // 下部ストーリーテキストエリアの表示更新
+        function updateTextEditorUI(spread) {
+            if (spread.type === 'cover') {
+                // 表紙は1カラム表示
+                textEditorGrid.classList.remove('md:grid-cols-2');
+                textEditorGrid.classList.add('grid-cols-1');
+                leftTextWrapper.style.display = 'none';
+                rightTextWrapper.style.display = 'flex';
+                rightTextWrapper.classList.remove('opacity-50');
+
+                rightTextLabel.textContent = '表紙メモ・タイトル';
+                rightFileLabel.textContent = 'cover.png';
+                rightPageTextarea.disabled = false;
+                rightPageTextarea.value = storyData.cover || '';
+            } else if (spread.type === 'endpaper') {
+                // 見返し（白紙）
+                textEditorGrid.classList.remove('grid-cols-1');
+                textEditorGrid.classList.add('md:grid-cols-2');
+                leftTextWrapper.style.display = 'flex';
+                rightTextWrapper.style.display = 'flex';
+                leftTextWrapper.classList.add('opacity-60');
+                rightTextWrapper.classList.add('opacity-60');
+
+                leftTextLabel.textContent = '見返し（遊び紙）';
+                leftFileLabel.textContent = 'イラストなし';
+                leftPageTextarea.value = '（見返しページ）';
+                leftPageTextarea.disabled = true;
+
+                rightTextLabel.textContent = '見返し（遊び紙）';
+                rightFileLabel.textContent = 'イラストなし';
+                rightPageTextarea.value = '（見返しページ）';
+                rightPageTextarea.disabled = true;
+            } else {
+                // 本文見開き（左右2ページ）
+                textEditorGrid.classList.remove('grid-cols-1');
+                textEditorGrid.classList.add('md:grid-cols-2');
+                leftTextWrapper.style.display = 'flex';
+                rightTextWrapper.style.display = 'flex';
+                leftTextWrapper.classList.remove('opacity-60');
+                rightTextWrapper.classList.remove('opacity-60');
+
+                const lKey = spread.leftKey;
+                const rKey = spread.rightKey;
+
+                leftTextLabel.textContent = `左（${lKey}ページ）`;
+                leftFileLabel.textContent = `${lKey}.png`;
+                leftPageTextarea.disabled = false;
+                leftPageTextarea.value = storyData[lKey] || '';
+
+                rightTextLabel.textContent = `右（${rKey}ページ）`;
+                rightFileLabel.textContent = `${rKey}.png`;
+                rightPageTextarea.disabled = false;
+                rightPageTextarea.value = storyData[rKey] || '';
+            }
+        }
+
+        // テキスト入力時に storyData へリアルタイム保存
+        leftPageTextarea.addEventListener('input', (e) => {
+            const spread = SPREADS[currentSpreadIndex];
+            if (spread.type === 'content' && spread.leftKey) {
+                storyData[spread.leftKey] = e.target.value;
+            }
+        });
+
+        rightPageTextarea.addEventListener('input', (e) => {
+            const spread = SPREADS[currentSpreadIndex];
+            if (spread.type === 'cover') {
+                storyData.cover = e.target.value;
+            } else if (spread.type === 'content' && spread.rightKey) {
+                storyData[spread.rightKey] = e.target.value;
+            }
+        });
+
+        /**
+         * 3D ページめくりアニメーション付き移動関数
+         * @param {number} targetIndex - 移動先の見開きインデックス (0〜16)
+         */
+        function goToSpread(targetIndex) {
+            if (isFlipping) return;
+            if (targetIndex < 0 || targetIndex >= SPREADS.length) return;
+            if (targetIndex === currentSpreadIndex) return;
+
+            const isForward = targetIndex > currentSpreadIndex;
+            const fromSpread = SPREADS[currentSpreadIndex];
+            const toSpread = SPREADS[targetIndex];
+
+            isFlipping = true;
+
+            // めくれる紙（leaf）を生成
+            const leaf = document.createElement('div');
+            leaf.className = 'flipping-leaf';
+
+            const frontFace = document.createElement('div');
+            frontFace.className = 'flipping-face front';
+
+            const backFace = document.createElement('div');
+            backFace.className = 'flipping-face back';
+
+            if (isForward) {
+                // 【次へめくる】右ページがめくれて左ページへ倒れる
+                frontFace.innerHTML = buildPageHTML(fromSpread.rightKey) + '<div class="paper-texture"></div>';
+                backFace.innerHTML = buildPageHTML(toSpread.leftKey) + '<div class="paper-texture"></div>';
+
+                leaf.style.transform = 'rotateY(0deg)';
+                leaf.appendChild(frontFace);
+                leaf.appendChild(backFace);
+                bookSpread.appendChild(leaf);
+
+                rightPageContent.innerHTML = buildPageHTML(toSpread.rightKey);
+                if (fromSpread.type === 'cover') {
+                    bookSpread.classList.remove('is-cover-mode');
+                }
+
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        leaf.style.transform = 'rotateY(-180deg)';
+                    });
+                });
+            } else {
+                // 【前へ戻る】左ページがめくれて右ページへ戻る
+                frontFace.innerHTML = buildPageHTML(toSpread.rightKey) + '<div class="paper-texture"></div>';
+                backFace.innerHTML = buildPageHTML(fromSpread.leftKey) + '<div class="paper-texture"></div>';
+
+                leaf.style.transform = 'rotateY(-180deg)';
+                leaf.appendChild(frontFace);
+                leaf.appendChild(backFace);
+                bookSpread.appendChild(leaf);
+
+                leftPageContent.innerHTML = buildPageHTML(toSpread.leftKey);
+                if (toSpread.type === 'cover') {
+                    bookSpread.classList.add('is-cover-mode');
+                }
+
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        leaf.style.transform = 'rotateY(0deg)';
+                    });
+                });
+            }
+
+            // アニメーション完了後のクリーンアップ
+            setTimeout(() => {
+                currentSpreadIndex = targetIndex;
+                if (leaf.parentNode) {
+                    leaf.parentNode.removeChild(leaf);
+                }
+                renderCurrentSpread();
+                isFlipping = false;
+            }, 760);
+        }
+
+        /**
+         * =========================================================================
+         * 5. 印刷資料用 A4横向きPNG生成 ＆ 個別・一括ダウンロード機能
+         *    - 外部ライブラリ不要（完全単体・オフライン動作）
+         *    - 背景：完全な白 (#FFFFFF)
+         *    - イラスト枠とテキスト枠をシンプルに配置（印刷資料向け）
+         * =========================================================================
+         */
+        const exportSinglePngBtn = document.getElementById('exportSinglePngBtn');
+        const openAllPngModalBtn = document.getElementById('openAllPngModalBtn');
+        const pngExportModal = document.getElementById('pngExportModal');
+        const closePngModalBtn = document.getElementById('closePngModalBtn');
+        const downloadAllSequentiallyBtn = document.getElementById('downloadAllSequentiallyBtn');
+        const pngPreviewGrid = document.getElementById('pngPreviewGrid');
+        const modalStatusText = document.getElementById('modalStatusText');
+        const modalProgressFill = document.getElementById('modalProgressFill');
+        const corsWarningBanner = document.getElementById('corsWarningBanner');
+
+        // 生成済みのPNGデータ一覧を保持
+        let generatedPngItems = [];
+
+        // テキストを指定幅で自動折り返し描画するヘルパー関数
+        function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+            if (!text) return;
+            const paragraphs = text.split('\n');
+            let currentY = y;
+            let lineCount = 0;
+
+            for (let p = 0; p < paragraphs.length; p++) {
+                const chars = Array.from(paragraphs[p]);
+                let line = '';
+
+                for (let n = 0; n < chars.length; n++) {
+                    const testLine = line + chars[n];
+                    const metrics = ctx.measureText(testLine);
+                    if (metrics.width > maxWidth && n > 0) {
+                        ctx.fillText(line, x, currentY);
+                        line = chars[n];
+                        currentY += lineHeight;
+                        lineCount++;
+                        if (lineCount >= maxLines) return;
+                    } else {
+                        line = testLine;
+                    }
+                }
+                ctx.fillText(line, x, currentY);
+                currentY += lineHeight;
+                lineCount++;
+                if (lineCount >= maxLines) return;
+            }
+        }
+
+        // 見開きインデックスに応じたPNGファイル名を取得
+        function getSpreadPngFileName(spread) {
+            const paddedIdx = String(spread.index).padStart(2, '0');
+            if (spread.type === 'cover') {
+                return `00_cover.png`;
+            } else if (spread.type === 'endpaper') {
+                return `01_mikaeshi.png`;
+            } else {
+                const l = String(spread.leftKey).padStart(2, '0');
+                const r = String(spread.rightKey).padStart(2, '0');
+                return `${paddedIdx}_p${l}-p${r}.png`;
+            }
+        }
+
+        // 1見開き分の印刷用A4横PNG（Data URL）を生成する関数
+        function renderSpreadToPngDataUrl(spread) {
+            const W = 1754;
+            const H = 1240;
+            const canvas = document.createElement('canvas');
+            canvas.width = W;
+            canvas.height = H;
+            const ctx = canvas.getContext('2d');
+
+            // 1. 背景を完全な白に塗りつぶし
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, W, H);
+
+            // 2. ヘッダー情報（資料用の控えめな見出し）
+            ctx.fillStyle = '#333333';
+            ctx.font = 'bold 24px "Zen Maru Gothic", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillText(`【絵本構成資料】 ${spread.title}`, 70, 42);
+
+            ctx.textAlign = 'right';
+            ctx.font = '20px "Zen Maru Gothic", sans-serif';
+            ctx.fillStyle = '#666666';
+            ctx.fillText(`シート ${spread.index + 1} / ${SPREADS.length}`, W - 70, 45);
+
+            // 区切り線
+            ctx.strokeStyle = '#CCCCCC';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(70, 82);
+            ctx.lineTo(W - 70, 82);
+            ctx.stroke();
+
+            // 3. イラスト枠・テキスト枠の寸法計算（A4横比率 1.414 : 1 を厳密に維持）
+            const marginX = 70;
+            const gapX = 46;
+            const pageBoxW = Math.floor((W - marginX * 2 - gapX) / 2); // 784px
+            const pageBoxH = Math.round(pageBoxW / 1.4142);           // 554px
+            const imgTopY = 115;
+
+            const textGapY = 24;
+            const textBoxTopY = imgTopY + pageBoxH + textGapY;        // 693px
+            const textBoxH = H - textBoxTopY - 60;                    // 487px
+
+            // 単一ページ枠（イラスト＋下の文章枠）を描画する内部関数
+            const drawSinglePageUnit = (x, key, pageLabel, storyText) => {
+                if (key === 'endpaper_L' || key === 'endpaper_R') {
+                    ctx.fillStyle = '#FAFAFA';
+                    ctx.fillRect(x, imgTopY, pageBoxW, pageBoxH);
+                    ctx.fillStyle = '#888888';
+                    ctx.font = '24px "Zen Maru Gothic", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('（見返し：白紙・イラストなし）', x + pageBoxW / 2, imgTopY + pageBoxH / 2);
+                } else if (key && loadedImageElements[key]) {
+                    const imgSource = loadedImageElements[key];
+                    ctx.drawImage(imgSource, x, imgTopY, pageBoxW, pageBoxH);
+                }
+
+                // イラスト外枠（シンプルでくっきりした黒実線枠）
+                ctx.strokeStyle = '#222222';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x, imgTopY, pageBoxW, pageBoxH);
+
+                // ページ番号ラベル
+                ctx.fillStyle = '#222222';
+                ctx.font = 'bold 21px "Zen Maru Gothic", sans-serif';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'top';
+                ctx.fillText(pageLabel, x, textBoxTopY);
+
+                // 文章テキスト枠（シンプル枠線）
+                const actualTextRectY = textBoxTopY + 34;
+                const actualTextRectH = textBoxH - 34;
+                ctx.strokeStyle = '#444444';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(x, actualTextRectY, pageBoxW, actualTextRectH);
+
+                // ストーリー文章の描画
+                ctx.fillStyle = '#111111';
+                ctx.font = '24px "Zen Maru Gothic", sans-serif';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'top';
+                drawWrappedText(
+                    ctx,
+                    storyText,
+                    x + 24,
+                    actualTextRectY + 22,
+                    pageBoxW - 48,
+                    38,
+                    10
+                );
+            };
+
+            if (spread.type === 'cover') {
+                const centerX = Math.floor((W - pageBoxW) / 2);
+                drawSinglePageUnit(
+                    centerX,
+                    'cover',
+                    '【表紙】 cover.png',
+                    storyData.cover || ''
+                );
+            } else if (spread.type === 'endpaper') {
+                const leftX = marginX;
+                const rightX = marginX + pageBoxW + gapX;
+                drawSinglePageUnit(leftX, 'endpaper_L', '【見返し・左】');
+                drawSinglePageUnit(rightX, 'endpaper_R', '【見返し・右】');
+            } else {
+                const leftX = marginX;
+                const rightX = marginX + pageBoxW + gapX;
+                const lNum = spread.leftKey;
+                const rNum = spread.rightKey;
+
+                drawSinglePageUnit(leftX, String(lNum), `【${lNum}ページ】 (${lNum}.png)`, storyData[lNum] || '');
+                drawSinglePageUnit(rightX, String(rNum), `【${rNum}ページ】 (${rNum}.png)`, storyData[rNum] || '');
+            }
+
+            return canvas.toDataURL('image/png');
+        }
+
+        // Data URL をブラウザでダウンロードさせるヘルパー
+        function triggerPngDownload(dataUrl, fileName) {
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        // SecurityError（ローカルファイル直接読み込み制限）判定用メッセージ
+        function showCorsSecurityGuidance() {
+            showToast('「画像を読み込む」から画像を選択するか、画面にドラッグ＆ドロップしてから再度お試しください。', 6500);
+        }
+
+        // 【単体保存】現在開いている見開きを1枚のA4 PNGとして保存
+        function exportCurrentSpreadPng() {
+            const spread = SPREADS[currentSpreadIndex];
+            try {
+                const dataUrl = renderSpreadToPngDataUrl(spread);
+                const fileName = getSpreadPngFileName(spread);
+                triggerPngDownload(dataUrl, fileName);
+                showToast(`「${fileName}」を保存しました！`);
+            } catch (err) {
+                console.error(err);
+                if (err.name === 'SecurityError' || String(err).includes('Tainted') || String(err).includes('SecurityError')) {
+                    showCorsSecurityGuidance();
+                } else {
+                    showToast('にエラーが発生しました。');
+                }
+            }
+        }
+
+        // 【一覧＆一括保存モーダル】全17見開きのA4 PNGを生成してプレビュー表示
+        async function openAllPngExportModal() {
+            pngExportModal.classList.remove('hidden');
+            pngExportModal.classList.add('flex');
+            corsWarningBanner.classList.add('hidden');
+            pngPreviewGrid.innerHTML = '';
+            generatedPngItems = [];
+            downloadAllSequentiallyBtn.disabled = true;
+
+            let hasSecurityError = false;
+
+            for (let i = 0; i < SPREADS.length; i++) {
+                const spread = SPREADS[i];
+                const percent = Math.round(((i + 1) / SPREADS.length) * 100);
+                modalStatusText.textContent = `A4見開きPNGを生成中... (${i + 1} / ${SPREADS.length}) : ${spread.badge}`;
+                modalProgressFill.style.width = `${percent}%`;
+
+                await new Promise(r => setTimeout(r, 20));
+
+                const fileName = getSpreadPngFileName(spread);
+                try {
+                    const dataUrl = renderSpreadToPngDataUrl(spread);
+                    generatedPngItems.push({ spread, fileName, dataUrl });
+
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-xl border border-[#dfd7ca] shadow-sm overflow-hidden flex flex-col';
+                    card.innerHTML = `
+                        <div class="bg-[#f4efe6] p-2 border-b border-[#ebe6df] flex items-center justify-between">
+                            <span class="text-xs font-bold text-[#3d352e]">${spread.badge}</span>
+                            <span class="text-[11px] font-mono text-[#7a6f64]">${fileName}</span>
+                        </div>
+                        <div class="p-2 bg-gray-100 flex items-center justify-center">
+                            <img src="${dataUrl}" alt="${fileName}" class="w-full h-auto rounded border border-gray-300 shadow-2xs">
+                        </div>
+                        <div class="p-2.5 mt-auto flex items-center justify-between gap-2 bg-white">
+                            <span class="text-[11px] text-[#7a6f64] truncate">${spread.title}</span>
+                            <button type="button" class="single-dl-btn shrink-0 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white text-xs font-bold transition">
+                                ⬇️ PNG保存
+                            </button>
+                        </div>
+                    `;
+
+                    card.querySelector('.single-dl-btn').addEventListener('click', () => {
+                        triggerPngDownload(dataUrl, fileName);
+                        showToast(`「${fileName}」をダウンロードしました`);
+                    });
+
+                    pngPreviewGrid.appendChild(card);
+                } catch (err) {
+                    console.error(err);
+                    if (err.name === 'SecurityError' || String(err).includes('Tainted') || String(err).includes('SecurityError')) {
+                        hasSecurityError = true;
+                        break;
+                    }
+                }
+            }
+
+            if (hasSecurityError) {
+                corsWarningBanner.classList.remove('hidden');
+                modalStatusText.textContent = 'セキュリティ制限のため生成を中断しました（上の案内をご確認ください）';
+                modalProgressFill.style.width = '0%';
+                showCorsSecurityGuidance();
+            } else {
+                modalStatusText.textContent = `全 ${generatedPngItems.length} 枚の画像の準備完了！`;
+                downloadAllSequentiallyBtn.disabled = generatedPngItems.length === 0;
+            }
+        }
+
+        // 全17枚を順番に連続ダウンロードする処理
+        async function downloadAllPngsSequentially() {
+            if (generatedPngItems.length === 0) return;
+            downloadAllSequentiallyBtn.disabled = true;
+
+            for (let i = 0; i < generatedPngItems.length; i++) {
+                const item = generatedPngItems[i];
+                modalStatusText.textContent = `ダウンロード中... (${i + 1} / ${generatedPngItems.length}) : ${item.fileName}`;
+                triggerPngDownload(item.dataUrl, item.fileName);
+                await new Promise(r => setTimeout(r, 350));
+            }
+
+            modalStatusText.textContent = `全 ${generatedPngItems.length} 枚のダウンロード完了`;
+            downloadAllSequentiallyBtn.disabled = false;
+            showToast('全ページのA4横向きPNGをダウンロードしました！');
+        }
+
+        /**
+         * =========================================================================
+         * 6. イベントリスナー初期化
+         * =========================================================================
+         */
+        function initControls() {
+            // 目次セレクトボックスの選択肢を生成
+            SPREADS.forEach((sp, idx) => {
+                const opt = document.createElement('option');
+                opt.value = idx;
+                opt.textContent = `${sp.badge} : ${sp.title}`;
+                spreadSelect.appendChild(opt);
+            });
+
+            // ボタン＆クリックゾーン
+            prevBtn.addEventListener('click', () => goToSpread(currentSpreadIndex - 1));
+            nextBtn.addEventListener('click', () => goToSpread(currentSpreadIndex + 1));
+            document.getElementById('zonePrev').addEventListener('click', () => goToSpread(currentSpreadIndex - 1));
+            document.getElementById('zoneNext').addEventListener('click', () => goToSpread(currentSpreadIndex + 1));
+
+            // スライダー＆セレクトボックス
+            spreadSlider.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value, 10);
+                if (!isFlipping && val !== currentSpreadIndex) {
+                    currentSpreadIndex = val;
+                    renderCurrentSpread();
+                }
+            });
+
+            spreadSelect.addEventListener('change', (e) => {
+                const val = parseInt(e.target.value, 10);
+                goToSpread(val);
+            });
+
+            // キーボード左右キーでのページめくり（テキストエリア入力中は除外）
+            window.addEventListener('keydown', (e) => {
+                if (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'SELECT') {
+                    return;
+                }
+                if (e.key === 'ArrowRight') {
+                    goToSpread(currentSpreadIndex + 1);
+                } else if (e.key === 'ArrowLeft') {
+                    goToSpread(currentSpreadIndex - 1);
+                }
+            });
+
+            // スワイプ操作（タッチデバイス対応）
+            let touchStartX = 0;
+            const viewport = document.getElementById('bookViewport');
+            viewport.addEventListener('touchstart', (e) => {
+                touchStartX = e.changedTouches[0].screenX;
+            }, { passive: true });
+
+            viewport.addEventListener('touchend', (e) => {
+                const touchEndX = e.changedTouches[0].screenX;
+                const diff = touchStartX - touchEndX;
+                if (Math.abs(diff) > 45) {
+                    if (diff > 0) {
+                        goToSpread(currentSpreadIndex + 1); // 左スワイプで次へ
+                    } else {
+                        goToSpread(currentSpreadIndex - 1); // 右スワイプで前へ
+                    }
+                }
+            }, { passive: true });
+
+            // 画像一括読み込み（input & ドラッグ＆ドロップ）
+            document.getElementById('imageUploadInput').addEventListener('change', (e) => {
+                handleUploadedFiles(e.target.files);
+                e.target.value = '';
+            });
+
+            window.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                document.body.classList.add('drag-over');
+            });
+            window.addEventListener('dragleave', (e) => {
+                if (e.relatedTarget === null) {
+                    document.body.classList.remove('drag-over');
+                }
+            });
+            window.addEventListener('drop', (e) => {
+                e.preventDefault();
+                document.body.classList.remove('drag-over');
+                if (e.dataTransfer && e.dataTransfer.files) {
+                    handleUploadedFiles(e.dataTransfer.files);
+                }
+            });
+
+            // 仮テキスト初期化ボタン
+            document.getElementById('resetTextBtn').addEventListener('click', () => {
+                storyData = { ...INITIAL_STORY_DATA };
+                renderCurrentSpread();
+                showToast('テキストリセット');
+            });
+
+            // A4 PNG出力ボタン＆モーダル操作
+            exportSinglePngBtn.addEventListener('click', exportCurrentSpreadPng);
+            openAllPngModalBtn.addEventListener('click', openAllPngExportModal);
+            closePngModalBtn.addEventListener('click', () => {
+                pngExportModal.classList.add('hidden');
+                pngExportModal.classList.remove('flex');
+            });
+            downloadAllSequentiallyBtn.addEventListener('click', downloadAllPngsSequentially);
+        }
+
+        // 起動時初期化
+        window.addEventListener('DOMContentLoaded', () => {
+            initControls();
+            initializeImages();
+            renderCurrentSpread();
+        });
+    </script>
 </body>
 </html>
